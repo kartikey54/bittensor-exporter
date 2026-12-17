@@ -1,0 +1,9 @@
+# Public on-chain SS58 addresses in the recorded mainnet snapshot look like API keys to gitleaks.
+# The CI smoke test uses Grafana's local default admin:admin on a throwaway container.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "public chain addresses and local throwaway credentials"
+paths = ['''tests/fixtures/.*\.json''']
+regexes = ['''admin:admin''']
