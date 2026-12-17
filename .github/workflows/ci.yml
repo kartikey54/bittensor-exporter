@@ -3,6 +3,7 @@ name: ci
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
   schedule:
     - cron: "17 6 * * *" # daily live check against mainnet and testnet
@@ -16,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        python: ["3.10", "3.12", "3.13"]
+        python: ["3.10", "3.11", "3.12", "3.13"]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -87,7 +88,7 @@ jobs:
         run: docker compose down -v
 
   image:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'push'
     needs: [test, alert-rules, compose-e2e]
     runs-on: ubuntu-latest
     permissions:
@@ -108,7 +109,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/kartikey54/bittensor-exporter:latest
+            ghcr.io/kartikey54/bittensor-exporter:${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'latest' }}
             ghcr.io/kartikey54/bittensor-exporter:${{ github.sha }}
 
   secrets-scan:

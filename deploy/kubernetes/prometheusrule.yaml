@@ -48,6 +48,22 @@ spec:
             summary: "Subtensor RPC round trip averages {{ $value | humanize }}s"
             description: "Validators reading the chain through the same endpoint will be slow to set weights."
             runbook: docs/alerts.md#bittensorrpcslow
+        - alert: BittensorSubnetDataStale
+          expr: bittensor_subnet_snapshot_age_seconds > 600
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "Subnet {{ $labels.netuid }} data is {{ $value | humanizeDuration }} old"
+            description: "Metagraph reads for this subnet keep failing while the chain head is fine. Neuron alerts for it are working from old data."
+            runbook: docs/alerts.md#bittensorsubnetdatastale
+        - alert: BittensorPollErrors
+          expr: sum by (instance, stage) (increase(bittensor_exporter_poll_errors_total[15m])) > 3
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "Exporter reads failing at stage {{ $labels.stage }}"
+            description: "More than 3 failed reads in 15 minutes. See the exporter log for the error."
+            runbook: docs/alerts.md#bittensorpollerrors
 
     - name: bittensor-watched
       rules:
@@ -77,6 +93,7 @@ spec:
         - alert: BittensorValidatorWeightsStale
           expr: |
             bittensor_neuron_update_cutoff_ratio{role="validator", alias!=""} > 0.5
+              and bittensor_neuron_update_cutoff_ratio{role="validator", alias!=""} <= 0.8
               and on (netuid, hotkey) bittensor_neuron_active == 1
           for: 10m
           labels: {severity: warning}

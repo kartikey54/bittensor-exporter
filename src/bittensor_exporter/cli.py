@@ -34,7 +34,7 @@ def _common(p: argparse.ArgumentParser, d: dict) -> None:
         action="append",
         default=list(d["watch"]),
         metavar="[ALIAS=]HOTKEY[@NETUID]",
-        help="hotkey you operate; repeatable (env BT_EXPORTER_WATCH, comma-separated)",
+        help="hotkey you operate; repeatable; @NETUID is required with several --netuids (env BT_EXPORTER_WATCH)",
     )
     p.add_argument(
         "--replay",
@@ -157,6 +157,13 @@ def cmd_check(args) -> int:
         print(f"UNKNOWN: could not read the chain ({msg})")
         return EXIT_UNKNOWN
 
+    watched_netuids = {w.netuid for w in settings.watches}
+    unread = sorted(n for n in (watched_netuids or set(settings.netuids)) if snap.subnet(n) is None)
+    if unread:
+        msg = "; ".join(f"{k}: {v}" for k, v in state.last_errors.items()) or "no data"
+        print(f"UNKNOWN: could not read subnet(s) {unread} ({msg})")
+        return EXIT_UNKNOWN
+
     if settings.watches:
         rows = watched_health(state)
     else:
@@ -235,7 +242,11 @@ def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     if not argv or argv[0].startswith("-") and argv[0] not in ("-h", "--help", "--version"):
         argv = ["serve", *argv]
-    parser = build_parser()
+    try:
+        parser = build_parser()
+    except ConfigError as exc:
+        print(f"bittensor-exporter: {exc}", file=sys.stderr)
+        return 2
     args = parser.parse_args(argv)
     if args.command is None:
         args = parser.parse_args(["serve", *argv])

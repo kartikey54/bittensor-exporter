@@ -109,3 +109,33 @@ def test_cli_snapshot_roundtrip(tmp_path):
     assert main(["snapshot", "--replay", str(FIXTURE), "--netuids", "64", "-o", str(out)]) == 0
     snap = ChainSnapshot.load(out)
     assert [s.netuid for s in snap.subnets] == [64]
+
+
+def test_failed_subnet_ages_and_is_dropped_when_too_old():
+    s1, s2 = subnet([neuron(1)], netuid=1), subnet([neuron(1)], netuid=2)
+    now = {"t": 1000.0}
+    results = [PollResult(chain(s1, s2))] + [
+        PollResult(chain(subnet([neuron(1)], netuid=1), t=1000.0 + 60 * i), {"metagraph:2": "TimeoutError"})
+        for i in range(1, 20)
+    ]
+    state = ExporterState(Settings(netuids=[1, 2], interval=60), FakeSource(results), clock=lambda: now["t"])
+    state.poll_once()
+    for i in range(1, 6):
+        now["t"] = 1000.0 + 60 * i
+        state.poll_once()
+    from bittensor_exporter.metrics import build_families
+
+    ages = dict(build_families(state)["bittensor_subnet_snapshot_age_seconds"].samples)
+    assert ages[("1",)] == 0 and ages[("2",)] == 300
+    assert state.healthy()  # chain fine; subnet 2 is late but still within the staleness window
+    for i in range(6, 13):
+        now["t"] = 1000.0 + 60 * i
+        state.poll_once()
+    assert [s.netuid for s in state.current_snapshot().subnets] == [1]
+    assert not state.healthy()  # a monitored subnet has no usable data
+
+
+def test_cli_check_unknown_when_watched_subnet_unreadable(capsys):
+    # subnet 3 is not in the recording: the watched hotkey cannot be judged, so UNKNOWN, never OK
+    code = main(["check", "--replay", str(FIXTURE), "--netuids", "1,3", "--watch", f"v={SN1_VALIDATOR}@3"])
+    assert code == 3 and "UNKNOWN" in capsys.readouterr().out

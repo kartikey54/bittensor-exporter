@@ -57,3 +57,19 @@ def test_env_defaults():
         }
     )
     assert d["netuids"] == "1,2" and len(d["watch"]) == 2 and d["overview"] is False and d["otlp"] is True
+
+
+def test_bare_watch_binds_to_the_only_subnet():
+    s = Settings(netuids=[64], watches=[parse_watch(f"v={HK}")]).validate()
+    assert s.watches[0].netuid == 64
+
+
+def test_bare_watch_is_ambiguous_with_several_subnets():
+    # otherwise the hotkey would be reported "deregistered" on every other subnet
+    with pytest.raises(ConfigError, match="@NETUID"):
+        Settings(netuids=[1, 64], watches=[parse_watch(f"v={HK}")]).validate()
+
+
+def test_bad_env_value_is_a_config_error():
+    with pytest.raises(ConfigError):
+        env_defaults({"BT_EXPORTER_INTERVAL": "abc"})

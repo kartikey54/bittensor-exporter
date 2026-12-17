@@ -16,7 +16,7 @@ services:
       BT_EXPORTER_INTERVAL: ${BT_EXPORTER_INTERVAL:-60}
       BT_EXPORTER_NEURON_METRICS: ${BT_EXPORTER_NEURON_METRICS:-all}
       BT_EXPORTER_REPLAY: ${BT_EXPORTER_REPLAY:-}
-    ports: ["9946:9946"]
+    ports: ["127.0.0.1:9946:9946"]
 
   prometheus:
     image: prom/prometheus:v3.5.0
@@ -28,7 +28,7 @@ services:
       - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./deploy/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
-    ports: ["9090:9090"]
+    ports: ["127.0.0.1:9090:9090"]
     depends_on: [exporter]
 
   grafana:
@@ -43,7 +43,7 @@ services:
       - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
-    ports: ["3000:3000"]
+    ports: ["127.0.0.1:3000:3000"]
     depends_on: [prometheus]
 
   # Optional: forward everything to any OTLP backend (Grafana Cloud, Honeycomb, Datadog...)

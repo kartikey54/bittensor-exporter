@@ -38,6 +38,16 @@ unfinalized state (stake moves, registrations) until it recovers.
 The head-block read averages over 2 s. Slow RPC delays weight setting for validators sharing the endpoint.
 Move to a closer or dedicated node.
 
+## BittensorSubnetDataStale
+The chain head reads fine but one subnet's metagraph read keeps failing, so its numbers are old
+(`bittensor_subnet_snapshot_age_seconds`). The exporter drops the subnet entirely after ten poll intervals rather
+than serve frozen data. Check `bittensor_exporter_poll_errors_total{stage="metagraph:<netuid>"}` and the exporter
+log; a runtime upgrade that the installed SDK cannot decode is the usual cause (upgrade `bittensor`).
+
+## BittensorPollErrors
+More than three failed reads in 15 minutes at one stage. Transient RPC errors are retried with backoff; a steady
+rate means a bad endpoint or an SDK/runtime mismatch. The `stage` label says which read fails.
+
 ## Your neurons
 
 ## BittensorHotkeyDeregistered

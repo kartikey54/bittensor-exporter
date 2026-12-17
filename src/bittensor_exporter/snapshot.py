@@ -68,6 +68,7 @@ class SubnetSnapshot:
     tao_in_pool: float
     alpha_in_pool: float
     neurons: list[NeuronSnapshot] = field(default_factory=list)
+    fetched_at: float = 0.0  # unix seconds this subnet was read; older than the chain head if a read failed
 
     def by_hotkey(self, hotkey: str) -> NeuronSnapshot | None:
         for neuron in self.neurons:

@@ -86,8 +86,16 @@ class Settings:
             raise ConfigError(f"neuron metrics mode must be one of {NEURON_MODES}")
         if self.interval < 5:
             raise ConfigError("interval must be at least 5 seconds (blocks are 12 s)")
+        resolved = []
         for w in self.watches:
-            if w.netuid is not None and w.netuid not in self.netuids:
+            if w.netuid is None:
+                if len(self.netuids) != 1:
+                    raise ConfigError(f"watched hotkey {w.label}: add @NETUID, it is ambiguous with several --netuids")
+                w = Watch(hotkey=w.hotkey, netuid=self.netuids[0], alias=w.alias)
+            resolved.append(w)
+        self.watches = resolved
+        for w in self.watches:
+            if w.netuid not in self.netuids:
                 raise ConfigError(f"watched hotkey {w.label} is on subnet {w.netuid}, which is not in --netuids")
         return self
 
@@ -98,6 +106,13 @@ class Settings:
 def env_defaults(env: dict | None = None) -> dict:
     """Defaults for argparse taken from BT_EXPORTER_* variables."""
     env = os.environ if env is None else env
+    try:
+        return _env_defaults(env)
+    except ValueError as exc:
+        raise ConfigError(f"bad BT_EXPORTER_* environment value: {exc}") from exc
+
+
+def _env_defaults(env) -> dict:
     return {
         "network": env.get("BT_EXPORTER_NETWORK", "finney"),
         "netuids": env.get("BT_EXPORTER_NETUIDS", "1"),

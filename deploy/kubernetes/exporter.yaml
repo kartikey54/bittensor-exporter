@@ -32,6 +32,7 @@ spec:
           image: ghcr.io/kartikey54/bittensor-exporter:latest
           args: ["serve"]
           envFrom: [{configMapRef: {name: bittensor-exporter}}]
+          env: [{name: HOME, value: /tmp}]
           ports: [{name: metrics, containerPort: 9946}]
           readinessProbe: {httpGet: {path: /healthz, port: metrics}, initialDelaySeconds: 20, periodSeconds: 15}
           livenessProbe: {httpGet: {path: /metrics, port: metrics}, initialDelaySeconds: 30, periodSeconds: 30}

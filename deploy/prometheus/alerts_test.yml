@@ -50,14 +50,10 @@ tests:
               summary: "Validator vali-1 last set weights 74% of the activity cutoff ago"
               description: "At 100% the chain marks it inactive. Usual causes: crashed process, RPC errors, commit-reveal failures, rate limit."
               runbook: docs/alerts.md#bittensorvalidatorweightsstale
+      # past 80% only the critical alert is open: no duplicate page
       - eval_time: 30m
         alertname: BittensorValidatorWeightsStale
         exp_alerts:
-          - exp_labels: {severity: warning, netuid: "1", uid: "7", hotkey: "5Val", role: validator, alias: vali-1}
-            exp_annotations:
-              summary: "Validator vali-1 last set weights 90% of the activity cutoff ago"
-              description: "At 100% the chain marks it inactive. Usual causes: crashed process, RPC errors, commit-reveal failures, rate limit."
-              runbook: docs/alerts.md#bittensorvalidatorweightsstale
           - exp_labels: {severity: critical, netuid: "1", uid: "7", hotkey: "5Val", role: validator, alias: vali-1}
             exp_annotations:
               summary: "Validator vali-1 is 90% of the way to going inactive"
@@ -127,3 +123,20 @@ tests:
               summary: "No new block for 6m 0s"
               description: "Blocks are normally 12 s apart. Either the chain is halted or your RPC endpoint is stuck on an old head."
               runbook: docs/alerts.md#bittensorchainheadstalled
+
+  - interval: 1m
+    input_series:
+      # subnet 2 reads stop at t=5m while subnet 1 keeps updating
+      - series: 'bittensor_subnet_snapshot_age_seconds{instance="exporter:9946",netuid="1"}'
+        values: '30x25'
+      - series: 'bittensor_subnet_snapshot_age_seconds{instance="exporter:9946",netuid="2"}'
+        values: '30 30 30 30 30 30+60x20'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: BittensorSubnetDataStale
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: "exporter:9946", netuid: "2"}
+            exp_annotations:
+              summary: "Subnet 2 data is 20m 30s old"
+              description: "Metagraph reads for this subnet keep failing while the chain head is fine. Neuron alerts for it are working from old data."
+              runbook: docs/alerts.md#bittensorsubnetdatastale

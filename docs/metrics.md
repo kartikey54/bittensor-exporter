@@ -41,6 +41,7 @@ Units: `_tao` and `_alpha` are whole tokens (not rao). `_blocks` are 12-second b
 |---|---|---|---|
 | `bittensor_subnet_info` | gauge | netuid, name, symbol | Monitored subnet name and token symbol. |
 | `bittensor_subnet_block` | gauge | netuid | Block the metagraph was read at. |
+| `bittensor_subnet_snapshot_age_seconds` | gauge | netuid | Seconds since this subnet's metagraph was last read successfully. Grows while its reads fail. |
 | `bittensor_subnet_neurons` | gauge | netuid | Registered UIDs. |
 | `bittensor_subnet_max_neurons` | gauge | netuid | UID capacity. |
 | `bittensor_subnet_validators` | gauge | netuid | UIDs holding a validator permit. |

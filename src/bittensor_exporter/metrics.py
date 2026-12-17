@@ -70,6 +70,12 @@ _DEFS = [
         "bittensor_subnet_info", "gauge", "Monitored subnet name and token symbol.", ("netuid", "name", "symbol")
     ),
     MetricDef("bittensor_subnet_block", "gauge", "Block the metagraph was read at.", ("netuid",)),
+    MetricDef(
+        "bittensor_subnet_snapshot_age_seconds",
+        "gauge",
+        "Seconds since this subnet's metagraph was last read successfully. Grows while its reads fail.",
+        ("netuid",),
+    ),
     MetricDef("bittensor_subnet_neurons", "gauge", "Registered UIDs.", ("netuid",)),
     MetricDef("bittensor_subnet_max_neurons", "gauge", "UID capacity.", ("netuid",)),
     MetricDef("bittensor_subnet_validators", "gauge", "UIDs holding a validator permit.", ("netuid",)),
@@ -222,6 +228,8 @@ def build_families(state: ExporterState) -> dict[str, Family]:
         g = lambda name, value, n=n: fam[name].add((n,), value)  # noqa: E731
         fam["bittensor_subnet_info"].add((n, sub.name, sub.symbol), 1)
         g("bittensor_subnet_block", sub.block)
+        if sub.fetched_at:
+            g("bittensor_subnet_snapshot_age_seconds", max(0.0, state.now() - sub.fetched_at))
         g("bittensor_subnet_neurons", sub.num_uids)
         g("bittensor_subnet_max_neurons", sub.max_uids)
         g("bittensor_subnet_validators", sum(1 for x in sub.neurons if x.validator_permit))

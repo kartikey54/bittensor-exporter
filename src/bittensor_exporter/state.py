@@ -47,11 +47,19 @@ class ExporterState:
             for stage in result.errors:
                 self.errors_total[stage] = self.errors_total.get(stage, 0) + 1
             if result.snapshot is not None:
+                now = self._clock()
+                for sub in result.snapshot.subnets:
+                    sub.fetched_at = now
                 if self._snapshot is not None:
-                    # keep the last good copy of a subnet whose read failed this round
+                    # keep the last good copy of a subnet whose read failed this round, until it is too old;
+                    # it keeps its own fetched_at, so bittensor_subnet_snapshot_age_seconds shows the gap
                     fresh = {s.netuid for s in result.snapshot.subnets}
                     for old in self._snapshot.subnets:
-                        if old.netuid not in fresh and old.netuid in self.settings.netuids:
+                        if (
+                            old.netuid not in fresh
+                            and old.netuid in self.settings.netuids
+                            and now - old.fetched_at <= self.max_staleness()
+                        ):
                             result.snapshot.subnets.append(old)
                     result.snapshot.subnets.sort(key=lambda s: s.netuid)
                     if not result.snapshot.overview:
@@ -67,6 +75,9 @@ class ExporterState:
         else:
             log.info("poll ok in %.2fs", duration)
         return self.last_ok
+
+    def now(self) -> float:
+        return self._clock()
 
     def max_staleness(self) -> float:
         """Stop serving chain data this old: better no series than a frozen lie."""
@@ -85,7 +96,12 @@ class ExporterState:
         return self._clock() - snap.fetched_at if snap else float("nan")
 
     def healthy(self) -> bool:
-        return self.last_success > 0 and self._clock() - self.last_success < self.settings.interval * 3 + 30
+        """Chain read recently and every monitored subnet has data that is not stale."""
+        if not (self.last_success > 0 and self._clock() - self.last_success < self.settings.interval * 3 + 30):
+            return False
+        snap = self.current_snapshot()
+        have = {s.netuid for s in snap.subnets} if snap else set()
+        return set(self.settings.netuids) <= have
 
     # -- thread ------------------------------------------------------------
     def start(self) -> None:
