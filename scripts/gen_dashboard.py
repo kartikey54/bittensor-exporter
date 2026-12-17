@@ -15,6 +15,8 @@ OUT = Path(__file__).resolve().parent.parent / "deploy/grafana/dashboards/bitten
 DS = {"type": "prometheus", "uid": "${datasource}"}
 SN = 'netuid=~"$netuid"'
 W = f'{SN}, alias=~"$alias", alias!=""'
+# the first five UIDs of each subnet's prune queue
+Q5 = "bittensor_neuron_deregistration_rank{{{sel}}} <= 5"
 
 _id = 0
 
@@ -483,11 +485,11 @@ def build() -> dict:
     )
     panels.append(
         neuron_table(
-            "Prune queue: next UIDs to be replaced",
+            "Prune queue: first 5 UIDs to be replaced, per subnet",
             [
-                ("Prune rank", "bottomk(10, bittensor_neuron_deregistration_rank{{{sel}}})"),
-                ("Emission (α/epoch)", "bittensor_neuron_emission_alpha{{{sel}}}"),
-                ("Incentive", "bittensor_neuron_incentive{{{sel}}}"),
+                ("Prune rank", "bittensor_neuron_deregistration_rank{{{sel}}} <= 5"),
+                ("Emission (α/epoch)", f"bittensor_neuron_emission_alpha{{{{{{sel}}}}}} and on (netuid, uid) {Q5}"),
+                ("Incentive", f"bittensor_neuron_incentive{{{{{{sel}}}}}} and on (netuid, uid) {Q5}"),
             ],
             12,
             y,
@@ -632,7 +634,7 @@ def build() -> dict:
         ),
         timeseries(
             "Poll errors",
-            [target("sum by (stage) (increase(bittensor_exporter_poll_errors_total[15m]))", "{{stage}}")],
+            [target("sum by (stage) (increase(bittensor_exporter_poll_errors_total[15m])) or vector(0)", "{{stage}}")],
             16,
             y,
             w=8,
@@ -706,7 +708,7 @@ def build() -> dict:
                 {
                     "name": "Alerts",
                     "datasource": DS,
-                    "enable": True,
+                    "enable": False,
                     "iconColor": "red",
                     "expr": 'ALERTS{alertstate="firing", alertname=~"Bittensor.*"}',
                     "titleFormat": "{{alertname}}",

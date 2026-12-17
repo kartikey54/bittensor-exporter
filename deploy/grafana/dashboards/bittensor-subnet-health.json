@@ -91,7 +91,7 @@
           "type": "prometheus",
           "uid": "${datasource}"
         },
-        "enable": true,
+        "enable": false,
         "iconColor": "red",
         "expr": "ALERTS{alertstate=\"firing\", alertname=~\"Bittensor.*\"}",
         "titleFormat": "{{alertname}}",
@@ -1982,7 +1982,7 @@
     {
       "id": 22,
       "type": "table",
-      "title": "Prune queue: next UIDs to be replaced",
+      "title": "Prune queue: first 5 UIDs to be replaced, per subnet",
       "description": "Non-immune UIDs with the lowest emission go first when a new registration arrives on a full subnet. Heuristic: recent runtimes no longer publish pruning_score.",
       "datasource": {
         "type": "prometheus",
@@ -2000,7 +2000,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "bottomk(10, bittensor_neuron_deregistration_rank{netuid=~\"$netuid\"})",
+          "expr": "bittensor_neuron_deregistration_rank{netuid=~\"$netuid\"} <= 5",
           "refId": "A",
           "legendFormat": "__auto",
           "instant": true,
@@ -2012,7 +2012,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "bittensor_neuron_emission_alpha{netuid=~\"$netuid\"}",
+          "expr": "bittensor_neuron_emission_alpha{netuid=~\"$netuid\"} and on (netuid, uid) bittensor_neuron_deregistration_rank{netuid=~\"$netuid\"} <= 5",
           "refId": "B",
           "legendFormat": "__auto",
           "instant": true,
@@ -2024,7 +2024,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "bittensor_neuron_incentive{netuid=~\"$netuid\"}",
+          "expr": "bittensor_neuron_incentive{netuid=~\"$netuid\"} and on (netuid, uid) bittensor_neuron_deregistration_rank{netuid=~\"$netuid\"} <= 5",
           "refId": "C",
           "legendFormat": "__auto",
           "instant": true,
@@ -3062,7 +3062,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (stage) (increase(bittensor_exporter_poll_errors_total[15m]))",
+          "expr": "sum by (stage) (increase(bittensor_exporter_poll_errors_total[15m])) or vector(0)",
           "refId": "A",
           "legendFormat": "{{stage}}"
         }
