@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "bittensor-exporter"
+version = "0.1.0"
+description = "Prometheus and OpenTelemetry exporter for Bittensor subnet, validator and miner health"
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+authors = [{ name = "Kartikey Sharma" }]
+keywords = ["bittensor", "prometheus", "opentelemetry", "grafana", "monitoring", "subnet", "validator"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Monitoring",
+  "Intended Audience :: Developers",
+  "Intended Audience :: System Administrators",
+]
+dependencies = [
+  "bittensor>=11.3,<12",
+  "prometheus-client>=0.20",
+]
+
+[project.optional-dependencies]
+otel = [
+  "opentelemetry-sdk>=1.25",
+  "opentelemetry-exporter-otlp-proto-http>=1.25",
+]
+dev = ["pytest>=8", "ruff>=0.5", "pyyaml>=6"]
+
+[project.scripts]
+bittensor-exporter = "bittensor_exporter.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/kartikey54/bittensor-exporter"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bittensor_exporter"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["live: talks to a real Subtensor endpoint (read only)"]
+addopts = "-m 'not live'"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

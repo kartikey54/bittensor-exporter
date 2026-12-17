@@ -1,0 +1,64 @@
+# One command: docker compose up -d
+#   Grafana     http://localhost:3000  (dashboard "Bittensor subnet health", anonymous viewer)
+#   Prometheus  http://localhost:9090  (alerts under /alerts)
+#   Exporter    http://localhost:9946/metrics and /api/health
+# Configure with a .env file next to this one (see .env.example) or inline:
+#   BT_EXPORTER_NETUIDS=1,64 BT_EXPORTER_WATCH=my-vali=5F...@1 docker compose up -d
+services:
+  exporter:
+    build: .
+    image: ghcr.io/kartikey54/bittensor-exporter:latest
+    restart: unless-stopped
+    environment:
+      BT_EXPORTER_NETWORK: ${BT_EXPORTER_NETWORK:-finney}
+      BT_EXPORTER_NETUIDS: ${BT_EXPORTER_NETUIDS:-1}
+      BT_EXPORTER_WATCH: ${BT_EXPORTER_WATCH:-}
+      BT_EXPORTER_INTERVAL: ${BT_EXPORTER_INTERVAL:-60}
+      BT_EXPORTER_NEURON_METRICS: ${BT_EXPORTER_NEURON_METRICS:-all}
+      BT_EXPORTER_REPLAY: ${BT_EXPORTER_REPLAY:-}
+    ports: ["9946:9946"]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=30d
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus-data:/prometheus
+    ports: ["9090:9090"]
+    depends_on: [exporter]
+
+  grafana:
+    image: grafana/grafana:12.1.0
+    restart: unless-stopped
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/bittensor-subnet-health.json
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+    volumes:
+      - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    ports: ["3000:3000"]
+    depends_on: [prometheus]
+
+  # Optional: forward everything to any OTLP backend (Grafana Cloud, Honeycomb, Datadog...)
+  #   OTLP_ENDPOINT=https://otlp.example.com docker compose --profile otel up -d
+  otel-collector:
+    profiles: [otel]
+    image: otel/opentelemetry-collector-contrib:0.130.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      OTLP_ENDPOINT: ${OTLP_ENDPOINT:-http://localhost:4318}
+      OTLP_AUTH_HEADER: ${OTLP_AUTH_HEADER:-}
+    volumes:
+      - ./deploy/otel-collector/config.yaml:/etc/otelcol/config.yaml:ro
+    depends_on: [exporter]
+
+volumes:
+  prometheus-data:
+  grafana-data:

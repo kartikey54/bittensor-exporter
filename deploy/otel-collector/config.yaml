@@ -1,0 +1,31 @@
+# Scrapes the exporter like Prometheus would and forwards OTLP to any backend.
+# (The exporter can also push OTLP itself: --otlp with OTEL_EXPORTER_OTLP_ENDPOINT.)
+receivers:
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: bittensor-exporter
+          scrape_interval: 30s
+          static_configs:
+            - targets: ["exporter:9946"]
+
+processors:
+  batch: {}
+  resource:
+    attributes:
+      - {key: service.name, value: bittensor-exporter, action: upsert}
+
+exporters:
+  otlphttp:
+    endpoint: ${env:OTLP_ENDPOINT}
+    headers:
+      authorization: ${env:OTLP_AUTH_HEADER}
+  debug:
+    verbosity: basic
+
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus]
+      processors: [resource, batch]
+      exporters: [otlphttp, debug]

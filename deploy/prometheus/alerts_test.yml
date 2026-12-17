@@ -1,0 +1,120 @@
+# promtool test rules alerts_test.yml  (run by CI)
+rule_files:
+  - alerts.yml
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'bittensor_watched_hotkey_registered{netuid="1",hotkey="5Hot",alias="vali-1"}'
+        values: '1 1 1 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: BittensorHotkeyDeregistered
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: BittensorHotkeyDeregistered
+        exp_alerts:
+          - exp_labels: {severity: critical, netuid: "1", hotkey: "5Hot", alias: "vali-1"}
+            exp_annotations:
+              summary: "vali-1 lost its UID on subnet 1"
+              description: "Hotkey 5Hot is no longer registered on subnet 1. It earns nothing until it registers again."
+              runbook: docs/alerts.md#bittensorhotkeyderegistered
+
+  - interval: 1m
+    input_series:
+      # ratio climbs 0.3 -> 0.9 over 30 minutes: warning first, then critical
+      - series: 'bittensor_neuron_update_cutoff_ratio{netuid="1",uid="7",hotkey="5Val",role="validator",alias="vali-1"}'
+        values: '0.3+0.02x30'
+      # an unwatched validator must never page
+      - series: 'bittensor_neuron_update_cutoff_ratio{netuid="1",uid="8",hotkey="5Other",role="validator",alias=""}'
+        values: '0.95x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: BittensorValidatorWeightsStale
+        exp_alerts: []
+      - eval_time: 22m
+        alertname: BittensorValidatorWeightsStale
+        exp_alerts:
+          - exp_labels: {severity: warning, netuid: "1", uid: "7", hotkey: "5Val", role: validator, alias: vali-1}
+            exp_annotations:
+              summary: "Validator vali-1 last set weights 74% of the activity cutoff ago"
+              description: "At 100% the chain marks it inactive. Usual causes: crashed process, RPC errors, commit-reveal failures, rate limit."
+              runbook: docs/alerts.md#bittensorvalidatorweightsstale
+      - eval_time: 30m
+        alertname: BittensorValidatorWeightsStale
+        exp_alerts:
+          - exp_labels: {severity: warning, netuid: "1", uid: "7", hotkey: "5Val", role: validator, alias: vali-1}
+            exp_annotations:
+              summary: "Validator vali-1 last set weights 90% of the activity cutoff ago"
+              description: "At 100% the chain marks it inactive. Usual causes: crashed process, RPC errors, commit-reveal failures, rate limit."
+              runbook: docs/alerts.md#bittensorvalidatorweightsstale
+          - exp_labels: {severity: critical, netuid: "1", uid: "7", hotkey: "5Val", role: validator, alias: vali-1}
+            exp_annotations:
+              summary: "Validator vali-1 is 90% of the way to going inactive"
+              runbook: docs/alerts.md#bittensorvalidatorweightsstale
+
+  - interval: 10m
+    input_series:
+      # the permit is lost at t=30m; the role label flips with it, so the rule joins on hotkey
+      - series: 'bittensor_neuron_validator_permit{netuid="1",uid="7",hotkey="5Val",role="validator",alias="vali-1"}'
+        values: '1 1 1 _ _ _'
+      - series: 'bittensor_neuron_validator_permit{netuid="1",uid="7",hotkey="5Val",role="miner",alias="vali-1"}'
+        values: '_ _ _ 0 0 0'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: BittensorValidatorPermitLost
+        exp_alerts: []
+      - eval_time: 40m
+        alertname: BittensorValidatorPermitLost
+        exp_alerts:
+          - exp_labels: {severity: critical, netuid: "1", uid: "7", hotkey: "5Val", role: validator, alias: vali-1}
+            exp_annotations:
+              summary: "vali-1 lost its validator permit on subnet 1"
+              description: "Its stake fell out of the top max_validators. Add stake or expect no dividends."
+              runbook: docs/alerts.md#bittensorvalidatorpermitlost
+
+  - interval: 5m
+    input_series:
+      - series: 'bittensor_neuron_incentive{netuid="2",uid="40",hotkey="5MinA",role="miner",alias="miner-a"}'
+        values: '0x12'
+      - series: 'bittensor_neuron_immune{netuid="2",uid="40",hotkey="5MinA",role="miner",alias="miner-a"}'
+        values: '0x12'
+      # still immune: zero incentive is expected, no alert
+      - series: 'bittensor_neuron_incentive{netuid="2",uid="41",hotkey="5MinB",role="miner",alias="miner-b"}'
+        values: '0x12'
+      - series: 'bittensor_neuron_immune{netuid="2",uid="41",hotkey="5MinB",role="miner",alias="miner-b"}'
+        values: '1x12'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: BittensorMinerZeroIncentive
+        exp_alerts:
+          - exp_labels: {severity: warning, netuid: "2", uid: "40", hotkey: "5MinA", role: miner, alias: miner-a}
+            exp_annotations:
+              summary: "Miner miner-a (UID 40, SN2) earns no incentive"
+              description: "Validators are scoring it zero. Check the axon is reachable and the miner answers the subnet's queries."
+              runbook: docs/alerts.md#bittensorminerzeroincentive
+
+  - interval: 1m
+    input_series:
+      - series: 'up{job="bittensor-exporter",instance="exporter:9946"}'
+        values: '1 1 0 0 0 0 0 0 0'
+      - series: 'bittensor_chain_head_timestamp_seconds{instance="exporter:9946"}'
+        values: '0x9'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: BittensorExporterDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: bittensor-exporter, instance: "exporter:9946"}
+            exp_annotations:
+              summary: "bittensor-exporter is not being scraped"
+              description: "Prometheus cannot reach exporter:9946. Every other Bittensor alert is blind until this is fixed."
+              runbook: docs/alerts.md#bittensorexporterdown
+      - eval_time: 6m
+        alertname: BittensorChainHeadStalled
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: "exporter:9946"}
+            exp_annotations:
+              summary: "No new block for 6m 0s"
+              description: "Blocks are normally 12 s apart. Either the chain is halted or your RPC endpoint is stuck on an old head."
+              runbook: docs/alerts.md#bittensorchainheadstalled
