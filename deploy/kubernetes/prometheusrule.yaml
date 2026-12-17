@@ -75,7 +75,9 @@ spec:
             description: "It has not set weights within the activity cutoff, so it earns no dividends. Check the validator process and its wallet."
             runbook: docs/alerts.md#bittensorvalidatorinactive
         - alert: BittensorValidatorWeightsStale
-          expr: bittensor_neuron_update_cutoff_ratio{role="validator", alias!=""} > 0.5
+          expr: |
+            bittensor_neuron_update_cutoff_ratio{role="validator", alias!=""} > 0.5
+              and on (netuid, hotkey) bittensor_neuron_active == 1
           for: 10m
           labels: {severity: warning}
           annotations:
@@ -83,7 +85,9 @@ spec:
             description: "At 100% the chain marks it inactive. Usual causes: crashed process, RPC errors, commit-reveal failures, rate limit."
             runbook: docs/alerts.md#bittensorvalidatorweightsstale
         - alert: BittensorValidatorWeightsStale
-          expr: bittensor_neuron_update_cutoff_ratio{role="validator", alias!=""} > 0.8
+          expr: |
+            bittensor_neuron_update_cutoff_ratio{role="validator", alias!=""} > 0.8
+              and on (netuid, hotkey) bittensor_neuron_active == 1
           for: 2m
           labels: {severity: critical}
           annotations:

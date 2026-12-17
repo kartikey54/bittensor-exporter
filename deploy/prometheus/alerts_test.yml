@@ -26,9 +26,18 @@ tests:
       # ratio climbs 0.3 -> 0.9 over 30 minutes: warning first, then critical
       - series: 'bittensor_neuron_update_cutoff_ratio{netuid="1",uid="7",hotkey="5Val",role="validator",alias="vali-1"}'
         values: '0.3+0.02x30'
+      - series: 'bittensor_neuron_active{netuid="1",uid="7",hotkey="5Val",role="validator",alias="vali-1"}'
+        values: '1x30'
       # an unwatched validator must never page
       - series: 'bittensor_neuron_update_cutoff_ratio{netuid="1",uid="8",hotkey="5Other",role="validator",alias=""}'
         values: '0.95x30'
+      - series: 'bittensor_neuron_active{netuid="1",uid="8",hotkey="5Other",role="validator",alias=""}'
+        values: '1x30'
+      # once inactive, BittensorValidatorInactive takes over and the stale alert stops
+      - series: 'bittensor_neuron_update_cutoff_ratio{netuid="1",uid="9",hotkey="5Dead",role="validator",alias="vali-2"}'
+        values: '3x30'
+      - series: 'bittensor_neuron_active{netuid="1",uid="9",hotkey="5Dead",role="validator",alias="vali-2"}'
+        values: '0x30'
     alert_rule_test:
       - eval_time: 9m
         alertname: BittensorValidatorWeightsStale
