@@ -5,6 +5,8 @@
 [![ci](https://github.com/kartikey54/bittensor-exporter/actions/workflows/ci.yml/badge.svg)](https://github.com/kartikey54/bittensor-exporter/actions/workflows/ci.yml)
 ![license](https://img.shields.io/badge/license-Apache--2.0-blue)
 
+**Demo video (1:55):** [bittensor-exporter-demo.mp4](https://github.com/kartikey54/bittensor-exporter/releases/download/v0.1.0/bittensor-exporter-demo.mp4)
+
 ![Grafana dashboard: watched validators and miners on mainnet subnets 1 and 64](docs/img/dashboard-top.png)
 
 ## Why
@@ -79,6 +81,8 @@ output. Without `--watch` it reports every UID with an issue on the subnets you 
 | **Kubernetes** | Hardened Deployment (non-root, read-only root filesystem), Service, ServiceMonitor and PrometheusRule for kube-prometheus-stack in [`deploy/kubernetes`](deploy/kubernetes). |
 
 ![Subnet health: every validator's weight freshness, the prune queue and open issues](docs/img/dashboard-subnet.png)
+
+![Chain and exporter health](docs/img/dashboard-chain.png)
 
 ## How it works
 
